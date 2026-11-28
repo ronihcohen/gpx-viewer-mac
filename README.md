@@ -2,6 +2,8 @@
 
 A native SwiftUI app for macOS 14 (Sonoma) or later that opens GPX tracks and shows them on a map. No third-party dependencies.
 
+![GPX Viewer showing the bundled sample track: sidebar library, map with waypoints, elevation profile and statistics inspector](docs/screenshot.png)
+
 ## Features
 
 - **Sidebar library** with distance and date for each track. It has search, a right-click menu (Show in Finder, Move to Trash) and supports ⌫ to delete. A sample track is added on first launch.
