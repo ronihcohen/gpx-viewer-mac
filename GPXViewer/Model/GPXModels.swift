@@ -3,8 +3,9 @@ import CoreLocation
 import UniformTypeIdentifiers
 
 extension UTType {
-    /// GPS Exchange Format. Declared as an imported type in Info.plist.
-    static let gpx = UTType(importedAs: "com.topografix.gpx", conformingTo: .xml)
+    /// GPS Exchange Format. Exported in Info.plist (rather than imported) so the
+    /// app's document icon wins over other apps' declarations, such as Xcode's.
+    static let gpx = UTType(exportedAs: "com.topografix.gpx", conformingTo: .xml)
 }
 
 struct TrackPoint: Identifiable, Hashable, Sendable {

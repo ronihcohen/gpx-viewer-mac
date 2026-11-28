@@ -5,6 +5,8 @@
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
+			<key>CFBundleTypeIconFile</key>
+			<string>GPXDocument</string>
 			<key>CFBundleTypeName</key>
 			<string>GPX Track</string>
 			<key>CFBundleTypeRole</key>
@@ -19,7 +21,7 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>UTImportedTypeDeclarations</key>
+	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
 			<key>UTTypeConformsTo</key>
@@ -28,6 +30,8 @@
 			</array>
 			<key>UTTypeDescription</key>
 			<string>GPS Exchange Format</string>
+			<key>UTTypeIconFile</key>
+			<string>GPXDocument</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.topografix.gpx</string>
 			<key>UTTypeTagSpecification</key>

@@ -68,11 +68,12 @@ GPXViewer/
   Support/Units.swift       Metric/imperial formatting
   Assets.xcassets/          App icon (Xcode builds)
   PrivacyInfo.xcprivacy     Privacy manifest (App Store)
-  Resources/                SampleTrack.gpx (synthetic sample loop)
-Config/                     Info.plist (GPX document type), entitlements,
+  Resources/                SampleTrack.gpx (synthetic sample loop),
+                            GPXDocument.icns (Finder icon for .gpx files)
+Config/                     Info.plist (exports the GPX file type), entitlements,
                             AppIcon.icns (build.sh), ExportOptions.plist (App Store upload)
 build.sh                    swiftc build → build/GPX Viewer.app
-tools/make-icon.sh          Regenerates the app icon
+tools/make-icon.sh          Regenerates the app and document icons
 ```
 
 Any new file you add under `GPXViewer/` is picked up by Xcode and `build.sh` automatically.
