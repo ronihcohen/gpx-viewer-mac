@@ -1,8 +1,21 @@
 #!/bin/bash
 # Builds "build/GPX Viewer.app" with swiftc. Works with Xcode or with just the
 # Command Line Tools. Set ARCHS="arm64" for a faster, Apple-silicon-only build.
+#
+#   ./build.sh            build only
+#   ./build.sh --install  build, copy to /Applications, and make it the
+#                         default app for .gpx files on this Mac
 set -euo pipefail
 cd "$(dirname "$0")"
+
+INSTALL=0
+for arg in "$@"; do
+  case "$arg" in
+    --install) INSTALL=1 ;;
+    -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $arg (try --help)" >&2; exit 64 ;;
+  esac
+done
 
 APP_NAME="GPX Viewer"
 EXEC="GPXViewer"
@@ -72,3 +85,34 @@ pb "Add :CFBundleIconFile string AppIcon"
 
 codesign --force --sign - "$APP" >/dev/null 2>&1
 echo "Built $APP"
+
+if [[ $INSTALL == 1 ]]; then
+  DEST="/Applications/$APP_NAME.app"
+  if [[ -d "$DEST" ]]; then
+    existing_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$DEST/Contents/Info.plist" 2>/dev/null || true)
+    if [[ "$existing_id" != "$BUNDLE_ID" ]]; then
+      echo "$DEST belongs to a different app ($existing_id); not replacing it." >&2
+      exit 1
+    fi
+    rm -rf "$DEST"
+  fi
+  ditto "$APP" "$DEST"
+
+  # Register the installed copy, and forget the one in build/ so .gpx files
+  # always open the copy in /Applications.
+  LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  "$LSREGISTER" -u "$PWD/$APP" 2>/dev/null || true
+  "$LSREGISTER" -f "$DEST"
+  echo "Installed $DEST"
+
+  echo "Default app for .gpx files:"
+  HELPER="$OUT/set-default-app"
+  if ! xcrun swiftc -sdk "$built_sdk" -o "$HELPER" tools/set-default-app.swift 2> "$OUT/helper.log"; then
+    cat "$OUT/helper.log"; exit 1
+  fi
+  "$HELPER" "$DEST"
+
+  if pgrep -x "$EXEC" >/dev/null; then
+    echo "GPX Viewer is running: quit and reopen it to use the new build."
+  fi
+fi

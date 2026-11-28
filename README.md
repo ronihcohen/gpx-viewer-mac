@@ -26,7 +26,15 @@ Opened files are copied into `~/Library/Application Support/GPX Viewer/Tracks` (
 open "build/GPX Viewer.app"
 ```
 
-This produces a universal (Apple silicon + Intel), ad-hoc signed app in `build/`. Drag it to /Applications if you want to keep it. Use `ARCHS=arm64 ./build.sh` for a faster Apple-silicon-only build.
+This produces a universal (Apple silicon + Intel), ad-hoc signed app in `build/`. Use `ARCHS=arm64 ./build.sh` for a faster Apple-silicon-only build.
+
+To install it and make it the app that opens `.gpx` files when you double-click them:
+
+```bash
+./build.sh --install
+```
+
+This copies the app to `/Applications` (replacing an earlier GPX Viewer, but never a different app with the same name) and sets it as the default for `.gpx` files. Run it again after changing the code to update the installed copy.
 
 ### With Xcode
 
