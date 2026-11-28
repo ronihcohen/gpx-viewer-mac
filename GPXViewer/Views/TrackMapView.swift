@@ -27,35 +27,71 @@ enum MapStyleOption: String, CaseIterable, Identifiable {
     }
 }
 
-struct TrackMapView: View {
+/// Colors for tracks shown together on one map.
+enum TrackPalette {
+    static let colors: [Color] = [.blue, .orange, .green, .pink, .purple, .teal,
+                                  .red, .yellow, .brown, .indigo, .mint, .cyan]
+
+    static func color(at index: Int) -> Color { colors[index % colors.count] }
+}
+
+/// One track to draw on the map.
+struct MapTrackItem: Identifiable {
+    enum Emphasis { case normal, highlighted, dimmed }
+
+    let id: URL
     let track: LoadedTrack
+    let color: Color
+    var emphasis: Emphasis = .normal
+}
+
+struct TrackMapView: View {
+    let items: [MapTrackItem]
     var selectedPoint: ProfilePoint?
     var style: MapStyleOption
     @Binding var position: MapCameraPosition
 
+    /// "Start"/"Finish" labels only when a single track is shown.
+    private var showsEndpointTitles: Bool { items.count == 1 }
+
+    /// Highlighted track drawn last, so it sits on top.
+    private var orderedItems: [MapTrackItem] {
+        items.filter { $0.emphasis != .highlighted } + items.filter { $0.emphasis == .highlighted }
+    }
+
     var body: some View {
         Map(position: $position) {
-            ForEach(Array(track.polylines.enumerated()), id: \.offset) { _, coordinates in
-                MapPolyline(coordinates: coordinates)
-                    .stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
-                MapPolyline(coordinates: coordinates)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-            }
-
-            if let start = track.start {
-                Annotation("Start", coordinate: start, anchor: .center) {
-                    EndpointBadge(systemImage: "play.fill", color: .green)
-                }
-            }
-            if let finish = track.finish, track.stats.pointCount > 1 {
-                Annotation("Finish", coordinate: finish, anchor: .center) {
-                    EndpointBadge(systemImage: "flag.checkered", color: .red)
+            ForEach(orderedItems) { item in
+                ForEach(Array(item.track.polylines.enumerated()), id: \.offset) { _, coordinates in
+                    MapPolyline(coordinates: coordinates)
+                        .stroke(.white.opacity(opacity(item)),
+                                style: StrokeStyle(lineWidth: lineWidth(item) + 3, lineCap: .round, lineJoin: .round))
+                    MapPolyline(coordinates: coordinates)
+                        .stroke(item.color.opacity(opacity(item)),
+                                style: StrokeStyle(lineWidth: lineWidth(item), lineCap: .round, lineJoin: .round))
                 }
             }
 
-            ForEach(track.file.waypoints) { wp in
-                Marker(wp.name ?? "Waypoint", systemImage: "mappin", coordinate: wp.coordinate)
-                    .tint(.orange)
+            ForEach(orderedItems) { item in
+                if let start = item.track.start {
+                    Annotation("Start", coordinate: start, anchor: .center) {
+                        EndpointBadge(systemImage: "play.fill", color: .green)
+                            .opacity(opacity(item))
+                    }
+                    .annotationTitles(showsEndpointTitles ? .automatic : .hidden)
+                }
+                if let finish = item.track.finish, item.track.stats.pointCount > 1 {
+                    Annotation("Finish", coordinate: finish, anchor: .center) {
+                        EndpointBadge(systemImage: "flag.checkered", color: .red)
+                            .opacity(opacity(item))
+                    }
+                    .annotationTitles(showsEndpointTitles ? .automatic : .hidden)
+                }
+
+                ForEach(item.track.file.waypoints) { wp in
+                    Marker(wp.name ?? "Waypoint", systemImage: "mappin", coordinate: wp.coordinate)
+                        .tint(.orange)
+                }
             }
 
             if let selectedPoint {
@@ -76,6 +112,21 @@ struct TrackMapView: View {
             MapZoomStepper()
             MapPitchToggle()
         }
+    }
+
+    private func lineWidth(_ item: MapTrackItem) -> CGFloat {
+        item.emphasis == .highlighted ? 6 : 4
+    }
+
+    private func opacity(_ item: MapTrackItem) -> Double {
+        item.emphasis == .dimmed ? 0.35 : 1
+    }
+}
+
+extension Array where Element == LoadedTrack {
+    /// Map rect that fits all the tracks.
+    var combinedFitRect: MKMapRect? {
+        map(\.fitRect).reduce(nil) { partial, rect in partial.map { $0.union(rect) } ?? rect }
     }
 }
 

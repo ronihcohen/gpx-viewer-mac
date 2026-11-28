@@ -6,7 +6,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("unitSystem") private var units: UnitSystem = .localeDefault
 
-    @State private var selection: URL?
+    @State private var selection: Set<URL> = []
     @State private var searchText = ""
     @State private var isDropTargeted = false
 
@@ -15,8 +15,9 @@ struct ContentView: View {
         return library.items.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
     }
 
-    private var selectedItem: TrackSummary? {
-        selection.flatMap { url in library.items.first { $0.url == url } }
+    /// Selected tracks, in sidebar order.
+    private var selectedItems: [TrackSummary] {
+        library.items.filter { selection.contains($0.url) }
     }
 
     var body: some View {
@@ -24,18 +25,7 @@ struct ContentView: View {
             sidebar
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
         } detail: {
-            if let item = selectedItem {
-                TrackDetailView(summary: item)
-                    .id(item.url)
-            } else {
-                ContentUnavailableView {
-                    Label("No Track Selected", systemImage: "map")
-                } description: {
-                    Text("Choose a track in the sidebar, or drag GPX files into this window.")
-                } actions: {
-                    Button("Open GPX…") { library.presentOpenPanel() }
-                }
-            }
+            detail
         }
         .searchable(text: $searchText, placement: .sidebar, prompt: "Search")
         .dropDestination(for: URL.self) { urls, _ in
@@ -54,13 +44,17 @@ struct ContentView: View {
         }
         .task {
             await library.reload()
-            selection = library.requestedSelection ?? selection ?? library.items.first?.url
+            if let requested = library.requestedSelection {
+                selection = requested
+            } else if selection.isEmpty, let first = library.items.first {
+                selection = [first.url]
+            }
             library.requestedSelection = nil
         }
-        .onChange(of: library.requestedSelection) { _, url in
-            guard let url else { return }
+        .onChange(of: library.requestedSelection) { _, urls in
+            guard let urls else { return }
             searchText = ""
-            selection = url
+            selection = urls
             library.requestedSelection = nil
         }
         .onChange(of: scenePhase) { _, phase in
@@ -74,23 +68,43 @@ struct ContentView: View {
         } message: { Text($0) }
     }
 
+    @ViewBuilder
+    private var detail: some View {
+        let items = selectedItems
+        if items.count == 1 {
+            TrackDetailView(summary: items[0])
+                .id(items[0].url)
+        } else if items.count > 1 {
+            MultiTrackView(summaries: items) { url in selection = [url] }
+        } else {
+            ContentUnavailableView {
+                Label("No Track Selected", systemImage: "map")
+            } description: {
+                Text("Choose a track in the sidebar, or ⌘-click several to see them together. You can also drag GPX files into this window.")
+            } actions: {
+                Button("Open GPX…") { library.presentOpenPanel() }
+            }
+        }
+    }
+
     private var sidebar: some View {
         List(selection: $selection) {
             ForEach(filteredItems) { item in
                 TrackRow(item: item, units: units)
                     .tag(item.url)
-                    .contextMenu {
-                        Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([item.url])
-                        }
-                        Divider()
-                        Button("Move to Trash", role: .destructive) { delete(item) }
-                    }
             }
         }
-        .onDeleteCommand {
-            if let item = selectedItem { delete(item) }
+        .contextMenu(forSelectionType: URL.self) { urls in
+            if !urls.isEmpty {
+                Button("Show in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting(Array(urls))
+                }
+                Divider()
+                Button(urls.count > 1 ? "Move \(urls.count) Tracks to Trash" : "Move to Trash",
+                       role: .destructive) { delete(urls) }
+            }
         }
+        .onDeleteCommand { delete(selection) }
         .overlay {
             if library.items.isEmpty && !library.isLoading {
                 ContentUnavailableView {
@@ -114,16 +128,18 @@ struct ContentView: View {
         }
     }
 
-    private func delete(_ item: TrackSummary) {
-        if selection == item.url {
-            let items = filteredItems
-            if let index = items.firstIndex(of: item) {
-                let next = items.indices.contains(index + 1) ? items[index + 1]
-                         : (index > 0 ? items[index - 1] : nil)
-                selection = next?.url
-            }
+    /// Moves the given tracks to the Trash and selects the next remaining one.
+    private func delete(_ urls: Set<URL>) {
+        let items = filteredItems
+        let removing = items.filter { urls.contains($0.url) }
+        guard let firstIndex = items.firstIndex(where: { urls.contains($0.url) }),
+              let lastIndex = items.lastIndex(where: { urls.contains($0.url) }) else { return }
+        if !selection.isDisjoint(with: urls) {
+            let next = items[(lastIndex + 1)...].first { !urls.contains($0.url) }
+                    ?? items[..<firstIndex].last
+            selection = next.map { [$0.url] } ?? []
         }
-        library.delete(item)
+        removing.forEach(library.delete)
     }
 }
 

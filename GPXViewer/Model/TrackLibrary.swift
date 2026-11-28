@@ -24,8 +24,9 @@ final class TrackLibrary {
 
     private(set) var items: [TrackSummary] = []
     private(set) var isLoading = false
-    /// Set after files are opened, so the window can select the new track.
-    var requestedSelection: URL?
+    /// Set after files are opened, so the window can select the new tracks
+    /// (several files opened together are shown together on the map).
+    var requestedSelection: Set<URL>?
     /// Shown as an alert by the main window.
     var importError: String?
 
@@ -61,7 +62,7 @@ final class TrackLibrary {
         if panel.runModal() == .OK { open(panel.urls) }
     }
 
-    /// Imports files from the open panel, Finder, or drag and drop, then selects the last one.
+    /// Imports files from the open panel, Finder, or drag and drop, then selects them.
     func open(_ urls: [URL]) {
         var imported: [URL] = []
         var failures: [String] = []
@@ -73,10 +74,10 @@ final class TrackLibrary {
             }
         }
         if !failures.isEmpty { importError = failures.joined(separator: "\n") }
-        guard let last = imported.last else { return }
+        guard !imported.isEmpty else { return }
         Task {
             await reload()
-            requestedSelection = last
+            requestedSelection = Set(imported)
         }
     }
 

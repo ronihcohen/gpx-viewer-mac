@@ -89,8 +89,8 @@ struct TrackDetailView: View {
                                    description: Text(message))
         case .loaded(let track):
             VStack(spacing: 0) {
-                TrackMapView(track: track, selectedPoint: selectedPoint,
-                             style: mapStyle, position: $position)
+                TrackMapView(items: [MapTrackItem(id: summary.url, track: track, color: .accentColor)],
+                             selectedPoint: selectedPoint, style: mapStyle, position: $position)
 
                 if track.stats.profile.count > 1 {
                     Divider()
@@ -144,7 +144,7 @@ private struct TrackInspector: View {
     }
 }
 
-private struct InspectorSection<Content: View>: View {
+struct InspectorSection<Content: View>: View {
     let title: String
     let content: Content
 

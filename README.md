@@ -7,6 +7,7 @@ A native SwiftUI app for macOS 14 (Sonoma) or later that opens GPX tracks and sh
 ## Features
 
 - **Sidebar library** with distance and date for each track. It has search, a right-click menu (Show in Finder, Move to Trash) and supports ⌫ to delete. A sample track is added on first launch.
+- **Several tracks on one map**: ⌘-click or ⇧-click tracks in the sidebar (or ⌘A for all) to see them together, each in its own color. The inspector lists them with their colors and shows combined totals. Hover a track there to highlight it on the map, click it to zoom to it, or use the arrow to open it on its own. Opening or dropping several files at once also shows them together.
 - **Opening files**: ⌘O or the + button, drag GPX files onto the window or the Dock icon, or double-click / "Open With" in Finder. The app registers itself for `.gpx` files.
 - **Map** (MapKit): the track as a line, with start and finish badges and waypoint pins. Switch between Standard, Hybrid and Satellite in the toolbar, use the scope button to fit the track, and use the zoom, compass and 3D controls.
 - **Elevation profile** (Swift Charts): hover over it and a marker follows along the map.
