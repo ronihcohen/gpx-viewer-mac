@@ -14,11 +14,15 @@ enum MapStyleOption: String, CaseIterable, Identifiable {
         }
     }
 
+    // `.automatic` keeps the map flat when viewed from above and switches to 3D
+    // terrain when tilted. With `.realistic`, MapKit doesn't place SwiftUI
+    // annotations (the start/finish badges) on satellite imagery until terrain
+    // has loaded and the camera moves, so they were invisible on load.
     var mapStyle: MapStyle {
         switch self {
-        case .standard: return .standard(elevation: .realistic, pointsOfInterest: .excludingAll)
-        case .hybrid: return .hybrid(elevation: .realistic)
-        case .imagery: return .imagery(elevation: .realistic)
+        case .standard: return .standard(elevation: .automatic, pointsOfInterest: .excludingAll)
+        case .hybrid: return .hybrid(elevation: .automatic)
+        case .imagery: return .imagery(elevation: .automatic)
         }
     }
 }
