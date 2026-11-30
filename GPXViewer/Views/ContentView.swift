@@ -9,6 +9,8 @@ struct ContentView: View {
     @State private var selection: Set<URL> = []
     @State private var searchText = ""
     @State private var isDropTargeted = false
+    /// Bumped after the window enters or leaves full screen, to rebuild the detail view.
+    @State private var fullScreenGeneration = 0
 
     private var filteredItems: [TrackSummary] {
         guard !searchText.isEmpty else { return library.items }
@@ -60,6 +62,15 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await library.reload() } }
         }
+        // After the full-screen transition, MapKit can be left covered by a
+        // blurred copy of itself until the view is rebuilt (switching tracks
+        // cleared it), so rebuild the detail view once the window settles.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
+            rebuildDetailAfterFullScreenChange()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+            rebuildDetailAfterFullScreenChange()
+        }
         .alert("Couldn't Open File",
                isPresented: Binding(get: { library.importError != nil },
                                     set: { if !$0 { library.importError = nil } }),
@@ -73,9 +84,10 @@ struct ContentView: View {
         let items = selectedItems
         if items.count == 1 {
             TrackDetailView(summary: items[0])
-                .id(items[0].url)
+                .id(DetailIdentity(urls: [items[0].url], generation: fullScreenGeneration))
         } else if items.count > 1 {
             MultiTrackView(summaries: items) { url in selection = [url] }
+                .id(fullScreenGeneration)
         } else {
             ContentUnavailableView {
                 Label("No Track Selected", systemImage: "map")
@@ -125,6 +137,19 @@ struct ContentView: View {
                 }
                 .help("Open GPX files (⌘O)")
             }
+        }
+    }
+
+    private struct DetailIdentity: Hashable {
+        let urls: [URL]
+        let generation: Int
+    }
+
+    private func rebuildDetailAfterFullScreenChange() {
+        Task { @MainActor in
+            // Let the full-screen animation and layout finish first.
+            try? await Task.sleep(for: .milliseconds(300))
+            fullScreenGeneration += 1
         }
     }
 
